@@ -1,29 +1,142 @@
-use clap::{Parser, ValueEnum};
-
-mod api;
-mod data;
+use clap::{arg, Parser, ValueEnum};
+use coordtransform::{gcj02_to_wgs84, wgs84_to_gcj02};
+use std::ops::Add;
+use std::str::FromStr;
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
 struct Args {
-    /// 城市名称
+    /// 线
     #[arg(short, long)]
-    city: String,
+    line: Option<String>,
 
-    /// 业务类型
+    /// 点 30.00,112.00
     #[arg(short, long)]
-    business: BusinessType,
+    point: Option<Point>,
+
+    /// line处理方案
+    #[arg(short, long)]
+    deal: Option<LineDealType>,
+
+    #[arg(short, long)]
+    ct: Option<CoordTransform>,
 }
 
-#[derive(Debug, Copy, Clone, ValueEnum)]
-enum BusinessType {
-    EL,
-    OL,
-    OTHER,
+#[derive(Debug, Clone)]
+struct Point {
+    lat: f64,
+    lng: f64,
+}
+
+impl FromStr for Point {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let parts: Vec<&str> = s.split(',').collect();
+
+        if parts.len() != 2 {
+            return Err("expected exactly two comma-separated values".into());
+        }
+
+        let x = parts[0].parse::<f64>().map_err(|e| format!("{}", e))?;
+        let y = parts[1].parse::<f64>().map_err(|e| format!("{}", e))?;
+
+        Ok(Self { lng: x, lat: y })
+    }
+}
+
+#[derive(Default, Debug, Copy, Clone, ValueEnum)]
+enum LineDealType {
+    #[default]
+    Ltj,
+}
+
+#[derive(Default, Debug, Copy, Clone, ValueEnum)]
+enum CoordTransform {
+    #[default]
+    WG,
+    GW,
 }
 
 fn main() {
     let args = Args::parse();
 
-    println!("{:?}", args);
+    if let Some(line_str) = args.line {
+        {
+            let deal_type = args.deal.unwrap_or_default();
+            match deal_type {
+                LineDealType::Ltj => {
+                    println!("{}", line_to_java_code(line_str));
+                }
+            }
+        }
+    }
+
+    if let Some(point) = args.point {
+        let transform = point_transform((point.lng, point.lat), args.ct.unwrap_or_default());
+        println!("{:?}", transform)
+    }
+}
+
+fn line_to_java_code(mut line_str: String) -> String {
+    // 去前后括号
+    line_str = line_str
+        .replace("LINESTRING", "")
+        .trim_start_matches(" (")
+        .trim_end_matches(")")
+        .to_string();
+
+    let vec = line_str.split(",").collect::<Vec<&str>>();
+
+    println!("长度{}", &vec.len());
+    // 组装
+    // let mut  res = vec![];
+    /*let res:Vec<_> = */
+    let mut index = 0;
+    let start_str = "List<GpsPoint> gpsPoint = Lists.newArrayList(";
+    let point_start_str = "GpsPoint gpsPoint";
+    let point_end_str = "= new GpsPoint();";
+
+    let point_field = "gpsPoint";
+    let point_set_f = ".setPoint(new Point(";
+
+    let list = vec
+        .into_iter()
+        .map(|item| {
+            let x = item.trim().splitn(2, " ").collect::<Vec<&str>>();
+            [x[0], x[1]]
+        })
+        .collect::<Vec<_>>();
+
+    let array_len = list.len();
+    let mut res = String::new();
+    for item in list.into_iter() {
+        res = res
+            .add(point_start_str)
+            .add(format!("{}", index).as_str())
+            .add(point_end_str)
+            .add(point_field)
+            .add(format!("{}", index).as_str())
+            .add(point_set_f)
+            .add(format!("{},{}", item[1], item[0]).as_str())
+            .add("));");
+        index += 1;
+    }
+    println!("{}", res);
+
+    let mut res = String::from(start_str);
+    for i in 0..array_len {
+        res += "gpsPoint";
+        res += format!("{}", i).as_str();
+        res += ","
+    }
+
+    format!("{}{}", res.trim_end_matches(","), ");")
+}
+
+fn point_transform(point: (f64, f64), coord_transform: CoordTransform) -> (f64, f64) {
+    match coord_transform {
+        CoordTransform::WG => wgs84_to_gcj02(point.0, point.1),
+        CoordTransform::GW => gcj02_to_wgs84(point.0, point.1),
+    }
 }
