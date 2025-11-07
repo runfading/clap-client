@@ -1,5 +1,7 @@
 use clap::{arg, Parser, ValueEnum};
 use coordtransform::{gcj02_to_wgs84, wgs84_to_gcj02};
+use std::fs::File;
+use std::io::Read;
 use std::ops::Add;
 use std::str::FromStr;
 
@@ -64,8 +66,18 @@ enum CoordTransform {
 fn main() {
     let args = Args::parse();
 
-    if let Some(line_str) = args.line {
+    if let Some(mut line_str) = args.line {
         {
+            if !line_str.starts_with("LINESTRING") {
+                if let Ok(mut file) = File::open(&line_str) {
+                    line_str.clear();
+                    file.read_to_string(&mut line_str).unwrap();
+                } else {
+                    println!("-l 参数不正确，必须LINESTRING开头或是文件地址");
+                    return;
+                }
+            }
+
             let deal_type = args.deal.unwrap_or_default();
             match deal_type {
                 LineDealType::Ltj => {
