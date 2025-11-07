@@ -10,7 +10,7 @@ struct Args {
     #[arg(short, long)]
     line: Option<String>,
 
-    /// 点 30.00,112.00
+    /// 点 112.00,30.00
     #[arg(short, long)]
     point: Option<Point>,
 
@@ -48,7 +48,10 @@ impl FromStr for Point {
 #[derive(Default, Debug, Copy, Clone, ValueEnum)]
 enum LineDealType {
     #[default]
+    /// line string转java code
     Ltj,
+    /// line string转高德轨迹回放
+    Show,
 }
 
 #[derive(Default, Debug, Copy, Clone, ValueEnum)]
@@ -68,14 +71,44 @@ fn main() {
                 LineDealType::Ltj => {
                     println!("{}", line_to_java_code(line_str));
                 }
+                LineDealType::Show => {
+                    let vec = line_to_show(line_str, args.ct.unwrap_or_default());
+                    println!("{:?}", vec);
+                }
             }
         }
     }
 
     if let Some(point) = args.point {
-        let transform = point_transform((point.lng, point.lat), args.ct.unwrap_or_default());
+        let transform = point_transform(point, args.ct.unwrap_or_default());
         println!("{:?}", transform)
     }
+}
+
+fn line_to_show(mut line_str: String, coord_transform: CoordTransform) -> Vec<[f64; 2]> {
+    // 去前后括号
+    line_str = line_str
+        .replace("LINESTRING", "")
+        .trim_start_matches(" (")
+        .trim_end_matches(")")
+        .to_string();
+
+    let vec = line_str.split(",").collect::<Vec<&str>>();
+
+    println!("长度{}", &vec.len());
+    let mut res = Vec::new();
+    vec.into_iter().for_each(|item| {
+        // 切割
+        let x = item.trim().splitn(2, " ").collect::<Vec<&str>>();
+        // 转Point
+        let item = [x[0], x[1]];
+        let point_str = String::from(item[0]).add(",").add(item[1]);
+        // 坐标系转换，这里可以直接unwrap
+        let point = point_transform(point_str.parse::<Point>().unwrap(), coord_transform);
+        res.push([point.0, point.1]);
+    });
+
+    res
 }
 
 fn line_to_java_code(mut line_str: String) -> String {
@@ -134,7 +167,8 @@ fn line_to_java_code(mut line_str: String) -> String {
     format!("{}{}", res.trim_end_matches(","), ");")
 }
 
-fn point_transform(point: (f64, f64), coord_transform: CoordTransform) -> (f64, f64) {
+fn point_transform(point: Point, coord_transform: CoordTransform) -> (f64, f64) {
+    let point = (point.lng, point.lat);
     match coord_transform {
         CoordTransform::WG => wgs84_to_gcj02(point.0, point.1),
         CoordTransform::GW => gcj02_to_wgs84(point.0, point.1),
