@@ -40,8 +40,8 @@ impl FromStr for Point {
             return Err("expected exactly two comma-separated values".into());
         }
 
-        let x = parts[0].parse::<f64>().map_err(|e| format!("{}", e))?;
-        let y = parts[1].parse::<f64>().map_err(|e| format!("{}", e))?;
+        let x = parts[0].parse::<f64>().map_err(|e| format!("{}{}",parts[0], e))?;
+        let y = parts[1].parse::<f64>().map_err(|e| format!("{}{}",parts[1], e))?;
 
         Ok(Self { lng: x, lat: y })
     }
@@ -102,6 +102,7 @@ fn line_to_show(mut line_str: String, coord_transform: CoordTransform) -> Vec<[f
     line_str = line_str
         .replace("LINESTRING", "")
         .trim_start_matches(" (")
+        .trim_start_matches("(")
         .trim_end_matches(")")
         .to_string();
 
