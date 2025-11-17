@@ -1,29 +1,20 @@
-use clap::{Parser, ValueEnum};
-
-mod api;
-mod data;
+use clap::Parser;
+use uuid::Uuid;
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
 struct Args {
-    /// 城市名称
+    /// 生成uuid
     #[arg(short, long)]
-    city: String,
-
-    /// 业务类型
-    #[arg(short, long)]
-    business: BusinessType,
-}
-
-#[derive(Debug, Copy, Clone, ValueEnum)]
-enum BusinessType {
-    EL,
-    OL,
-    OTHER,
+    uuid: Option<u32>,
 }
 
 fn main() {
     let args = Args::parse();
 
-    println!("{:?}", args);
+    if let Some(num) = args.uuid {
+        for _ in 0..num {
+            println!("{}", Uuid::new_v4().to_string().replace("-", ""))
+        }
+    }
 }
