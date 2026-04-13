@@ -1,9 +1,9 @@
 [package]
-name = "sys-config-client"
+name = "html2text"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-clap = {version = "4.5.51",features = ["derive"]}
-serde = { version = "1.0.228", features = ["derive"] }
-config = "0.15.18"
+clap = { version = "4.6.0", features = ["derive"] }
+html2text = "0.16.7"
+reqwest = { version = "0.13.2", features = ["blocking"] }

@@ -1,29 +1,26 @@
-use clap::{Parser, ValueEnum};
+use clap::Parser;
 
-mod api;
-mod data;
 
+/// html地址只支持网络链接
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
 struct Args {
-    /// 城市名称
+    /// html地址只支持网络链接
     #[arg(short, long)]
-    city: String,
-
-    /// 业务类型
-    #[arg(short, long)]
-    business: BusinessType,
-}
-
-#[derive(Debug, Copy, Clone, ValueEnum)]
-enum BusinessType {
-    EL,
-    OL,
-    OTHER,
+    url: String,
 }
 
 fn main() {
     let args = Args::parse();
 
-    println!("{:?}", args);
+    let res = html2text::from_read(
+        reqwest::blocking::get(&args.url)
+            .unwrap()
+            .text()
+            .unwrap()
+            .as_bytes(),
+        80,
+    )
+    .unwrap();
+    std::fs::write("output.txt", res).unwrap();
 }
